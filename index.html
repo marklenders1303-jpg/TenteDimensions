@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TenteDimensions</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            color: #333;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .contenedor {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            font-size: 1.8rem;
+            color: #2c3e50;
+            margin-top: 0;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+        .instrucciones {
+            margin-bottom: 20px;
+            color: #555;
+        }
+        input[type="file"] {
+            display: block;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 6px;
+            width: 100%;
+            box-sizing: border-box;
+            cursor: pointer;
+            background-color: #fcfcfc;
+        }
+        input[type="file"]:hover {
+            border-color: #3498db;
+        }
+        .resultados {
+            background-color: #ecf0f1;
+            padding: 15px;
+            border-radius: 6px;
+            display: none; /* Oculto hasta que se cargue un fichero */
+        }
+        .resultados h2 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            border-bottom: 2px solid #bdc3c7;
+            padding-bottom: 5px;
+        }
+        .nota {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            margin-top: 15px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+<div class="contenedor">
+    <h1>TenteDimensions</h1>
+    <p class="instrucciones">Selecciona un fichero LDraw (.ldr) para calcular las dimensiones de la construcción.</p>
+    
+    <input type="file" id="archivoLdr" accept=".ldr">
+
+    <div id="panelResultados" class="resultados">
+        <h2>Resultados para: <span id="nombreArchivo"></span></h2>
+        
+        <p><strong>En unidades LDU:</strong></p>
+        <ul id="listaLDU"></ul>
+        
+        <p><strong>En milímetros (mm):</strong></p>
+        <ul id="listaMM"></ul>
+
+        <p class="nota">Nota: El cálculo mide la distancia entre los puntos de anclaje (centros) de las piezas. Las piezas en los bordes exteriores añadirán unos milímetros extra al tamaño físico real de la construcción.</p>
+    </div>
+</div>
+
+<script>
+    document.getElementById('archivoLdr').addEventListener('change', function(evento) {
+        const archivo = evento.target.files[0];
+        if (!archivo) return;
+
+        const lector = new FileReader();
+
+        lector.onload = function(e) {
+            const contenido = e.target.result;
+            calcularDimensiones(contenido, archivo.name);
+        };
+
+        lector.readAsText(archivo);
+    });
+
+    function calcularDimensiones(texto, nombreFichero) {
+        const lineas = texto.split('\n');
+        
+        let minX = Infinity, maxX = -Infinity;
+        let minY = Infinity, maxY = -Infinity;
+        let minZ = Infinity, maxZ = -Infinity;
+        let piezasEncontradas = false;
+
+        for (let i = 0; i < lineas.length; i++) {
+            const linea = lineas[i].trim();
+            if (linea === "") continue;
+
+            const tokens = linea.split(/\s+/);
+
+            // La línea tipo 1 inserta una pieza
+            if (tokens[0] === '1' && tokens.length >= 5) {
+                const x = parseFloat(tokens[2]);
+                const y = parseFloat(tokens[3]);
+                const z = parseFloat(tokens[4]);
+
+                if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                    minZ = Math.min(minZ, z);
+                    maxZ = Math.max(maxZ, z);
+                    piezasEncontradas = true;
+                }
+            }
+        }
+
+        const panel = document.getElementById('panelResultados');
+
+        if (!piezasEncontradas) {
+            alert("No se han encontrado piezas válidas en el fichero.");
+            panel.style.display = 'none';
+            return;
+        }
+
+        const anchoX = maxX - minX;
+        const altoY = maxY - minY;
+        const profundidadZ = maxZ - minZ;
+
+        // 1 LDU = 0.4 mm
+        const FACTOR_MM = 0.4;
+
+        // Actualizar la interfaz
+        document.getElementById('nombreArchivo').textContent = nombreFichero;
+        
+        document.getElementById('listaLDU').innerHTML = `
+            <li>Ancho (X): ${anchoX.toFixed(2)} LDU</li>
+            <li>Alto (Y): ${altoY.toFixed(2)} LDU</li>
+            <li>Profundidad (Z): ${profundidadZ.toFixed(2)} LDU</li>
+        `;
+
+        document.getElementById('listaMM').innerHTML = `
+            <li>Ancho (X): ${(anchoX * FACTOR_MM).toFixed(2)} mm</li>
+            <li>Alto (Y): ${(altoY * FACTOR_MM).toFixed(2)} mm</li>
+            <li>Profundidad (Z): ${(profundidadZ * FACTOR_MM).toFixed(2)} mm</li>
+        `;
+
+        panel.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
